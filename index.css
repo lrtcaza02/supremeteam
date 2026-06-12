@@ -1,0 +1,581 @@
+import React, { useState, useMemo } from 'react';
+import { Intersection, IntersectionStatus } from '../types';
+import { Shield, Sparkles, AlertTriangle, BatteryCharging, Zap, MapPin, Building, Wrench } from 'lucide-react';
+
+interface GautengMapProps {
+  intersections: Intersection[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onTriggerAction: (intersectionId: string, actionType: 'deployBackup' | 'reinforce' | 'installCCTV' | 'optimizeAI') => void;
+}
+
+export default function GautengMap({
+  intersections,
+  selectedId,
+  onSelect,
+  onTriggerAction,
+}: GautengMapProps) {
+  const [metroFilter, setMetroFilter] = useState<'All' | 'Johannesburg' | 'Tshwane' | 'Ekurhuleni'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | IntersectionStatus>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortField, setSortField] = useState<'name' | 'gisPriorityScore' | 'dailyVolume'>('gisPriorityScore');
+
+  // Filter and sort intersections
+  const filteredIntersections = useMemo(() => {
+    return intersections
+      .filter((item) => {
+        const matchesMetro = metroFilter === 'All' || item.city === metroFilter;
+        const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
+        const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          item.city.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesMetro && matchesStatus && matchesSearch;
+      })
+      .sort((a, b) => {
+        if (sortField === 'gisPriorityScore') return b.gisPriorityScore - a.gisPriorityScore;
+        if (sortField === 'dailyVolume') return b.dailyVolume - a.dailyVolume;
+        return a.name.localeCompare(b.name);
+      });
+  }, [intersections, metroFilter, statusFilter, searchQuery, sortField]);
+
+  const selectedIntersection = intersections.find((item) => item.id === selectedId) || null;
+
+  // Render status badge helper
+  const renderStatusBadge = (status: IntersectionStatus) => {
+    switch (status) {
+      case 'Operational':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Operational
+          </span>
+        );
+      case 'Faulty':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/30">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Flickering/Faulty
+          </span>
+        );
+      case 'Vandalized':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Vandalised/Cable Theft
+          </span>
+        );
+      case 'LoadShedding':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-purple-500/10 text-purple-400 border border-purple-500/30">
+            <BatteryCharging className="w-3.5 h-3.5" />
+            Outage / Load Shedding
+          </span>
+        );
+      case 'UnderRepair':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+            <Wrench className="w-3.5 h-3.5 animate-spin-slow" />
+            Under Repair
+          </span>
+        );
+    }
+  };
+
+  return (
+    <div id="gauteng-map-root" className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+      {/* Search & Filters Left Column */}
+      <div className="lg:col-span-4 flex flex-col gap-4 bg-slate-900/40 p-4 rounded-2xl border border-slate-800/80 backdrop-blur-md max-h-[750px] overflow-y-auto custom-scrollbar">
+        <h3 className="text-xs font-black text-indigo-400 uppercase tracking-widest font-mono flex items-center justify-between">
+          <span>Metropolitan Command Center</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 glow-green"></span>
+        </h3>
+        
+        {/* Search */}
+        <div className="relative">
+          <input
+            id="map-search-input"
+            type="text"
+            placeholder="Search intersections or roads..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-950/60 text-white placeholder-slate-500 text-xs px-4 py-2.5 rounded-xl border border-slate-800/85 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 font-mono transition-all"
+          />
+        </div>
+
+        {/* Metro Quick Tabs */}
+        <div>
+          <label className="text-[10px] font-bold text-slate-500 mb-2 block uppercase tracking-wider font-mono">
+            Filter Metro Area
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {(['All', 'Johannesburg', 'Tshwane', 'Ekurhuleni'] as const).map((metro) => (
+              <button
+                key={metro}
+                id={`metro-tab-${metro.toLowerCase()}`}
+                onClick={() => setMetroFilter(metro)}
+                className={`py-2 px-3 text-[11px] font-bold rounded-xl border transition-all cursor-pointer ${
+                  metroFilter === metro
+                    ? 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30'
+                    : 'bg-slate-950/40 text-slate-400 border-slate-900 hover:bg-slate-950/80 hover:text-slate-200'
+                }`}
+              >
+                {metro === 'All' ? 'All Metros' : metro}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Status Filters */}
+        <div>
+          <label className="text-[10px] font-bold text-slate-500 mb-2 block uppercase tracking-wider font-mono">
+            Filter Status
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {(['All', 'Operational', 'Faulty', 'Vandalized', 'LoadShedding', 'UnderRepair'] as const).map((status) => (
+              <button
+                key={status}
+                id={`status-badge-filter-${status}`}
+                onClick={() => setStatusFilter(status)}
+                className={`px-3 py-1.5 text-[11px] font-bold rounded-xl transition-all cursor-pointer ${
+                  statusFilter === status
+                    ? 'bg-slate-100 text-slate-950'
+                    : 'bg-slate-950/60 text-slate-400 border border-slate-900 hover:text-slate-200'
+                }`}
+              >
+                {status === 'All' ? 'All' : status}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Sort selector */}
+        <div className="flex items-center justify-between border-t border-slate-800/60 pt-3">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest font-mono">Sort priority</span>
+          <select
+            id="sort-select"
+            value={sortField}
+            onChange={(e) => setSortField(e.target.value as any)}
+            className="bg-slate-950 text-slate-300 border border-slate-800 text-xs rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 cursor-pointer font-mono"
+          >
+            <option value="gisPriorityScore">GIS Priority (High-Low)</option>
+            <option value="dailyVolume">Traffic Vol (High-Low)</option>
+            <option value="name">Intersection Name</option>
+          </select>
+        </div>
+
+        {/* Intersections list items */}
+        <div className="flex-1 overflow-y-auto space-y-2.5 mt-2 custom-scrollbar pr-1">
+          {filteredIntersections.length === 0 ? (
+            <div className="text-center py-8 text-slate-500 text-xs font-mono">
+              No matching intersections found.
+            </div>
+          ) : (
+            filteredIntersections.map((item) => {
+              const isSelected = item.id === selectedId;
+
+              return (
+                <div
+                  key={item.id}
+                  id={`intersection-card-${item.id}`}
+                  onClick={() => onSelect(isSelected ? null : item.id)}
+                  className={`p-4 rounded-xl border cursor-pointer transition-all duration-200 ${
+                    isSelected
+                      ? 'bg-slate-800/60 border-indigo-500/50 shadow-[0_0_15px_rgba(99,102,241,0.15)]'
+                      : 'bg-slate-950/40 border-slate-800/60 hover:bg-slate-900/40 hover:border-slate-700/80'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-slate-200 text-xs line-clamp-2 leading-snug">
+                        {item.name}
+                      </h4>
+                      <p className="text-[10px] text-slate-500 font-mono mt-1">
+                        🏢 {item.city} metro
+                      </p>
+                    </div>
+                    {/* GIS Badge */}
+                    <div className="text-right flex flex-col items-end shrink-0">
+                      <span className={`text-[10px] uppercase font-mono font-black px-1.5 py-0.5 rounded ${
+                        item.gisPriorityScore >= 85 
+                          ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' 
+                          : item.gisPriorityScore >= 65 
+                          ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                          : 'bg-slate-500/10 text-slate-400'
+                      }`}>
+                        GIS: {item.gisPriorityScore}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 mt-4 text-[11px] text-slate-400 border-t border-slate-800/40 pt-2.5">
+                    <span className="font-mono text-[10px] text-slate-500">
+                      🚘 {(item.dailyVolume / 1000).toFixed(0)}k daily
+                    </span>
+                    {item.adoptedBy && (
+                      <span className="flex items-center gap-1 text-[10px] text-yellow-500 font-bold">
+                        <Building className="w-3 h-3 text-yellow-500" />
+                        Adopted
+                      </span>
+                    )}
+                    <div>{renderStatusBadge(item.status)}</div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Interactive Map Visual + Single Selected Detail Pane Right Column */}
+      <div className="lg:col-span-8 flex flex-col gap-6">
+        {/* Gauteng Province Stylized SVG Map */}
+        <div className="relative bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 overflow-hidden shadow-2xl flex-1 flex flex-col min-h-[440px]">
+          <div className="absolute top-4 left-5 z-10 font-mono">
+            <h4 className="text-xs font-black uppercase text-indigo-400 tracking-wider">Gauteng Strategic GIS Grid</h4>
+            <div className="flex items-center gap-3 mt-2 text-[10px]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-3.5 h-0.5 bg-indigo-500/50 inline-block"></span>
+                <span className="text-slate-400 font-mono">N1 Strategic Route</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3.5 h-0.5 bg-purple-500/40 inline-block"></span>
+                <span className="text-slate-400 font-mono">Regional Links</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Stats Overlays */}
+          <div className="absolute top-4 right-5 z-10 flex gap-2">
+            <span className="bg-slate-950 border border-slate-800/80 text-[10px] font-mono text-emerald-400 px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 glow-green"></span>
+              Live OK: {intersections.filter((i) => i.status === 'Operational').length}
+            </span>
+            <span className="bg-slate-950 border border-slate-800/80 text-[10px] font-mono text-rose-400 px-2.5 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 glow-rose"></span>
+              Out of Order: {intersections.filter((i) => i.status !== 'Operational').length}
+            </span>
+          </div>
+
+          {/* Interactive SVG Stage */}
+          <div className="flex-1 w-full relative min-h-[300px] flex items-center justify-center">
+            {/* SVG Background Map */}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="xMidYMid meet"
+              className="absolute inset-0 w-full h-full text-slate-900"
+            >
+              {/* Grid Lines for style */}
+              <defs>
+                <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(51, 65, 85, 0.15)" strokeWidth="0.5" />
+                </pattern>
+              </defs>
+              <rect width="100" height="100" fill="url(#grid)" />
+
+              {/* Metro Boundaries (Stylized Paths) */}
+              {/* Metro Outer Lines */}
+              {/* Tshwane Metro */}
+              <path
+                d="M 5 5 L 95 5 L 90 40 L 45 40 L 25 35 Z"
+                fill="rgba(30, 41, 59, 0.2)"
+                stroke="rgba(71, 85, 105, 0.4)"
+                strokeWidth="0.55"
+                strokeDasharray="1.5 1"
+              />
+              {/* Johannesburg Metro */}
+              <path
+                d="M 5 95 L 45 95 L 50 45 L 25 35 L 5 45 Z"
+                fill="rgba(30, 41, 59, 0.15)"
+                stroke="rgba(71, 85, 105, 0.4)"
+                strokeWidth="0.55"
+                strokeDasharray="1.5 1"
+              />
+              {/* Ekurhuleni Metro */}
+              <path
+                d="M 45 95 L 95 95 L 95 40 L 45 40 L 50 45 Z"
+                fill="rgba(30, 41, 59, 0.18)"
+                stroke="rgba(71, 85, 105, 0.4)"
+                strokeWidth="0.55"
+                strokeDasharray="1.5 1"
+              />
+
+              {/* Metro Labels */}
+              <text x="55" y="16" fill="rgba(148, 163, 184, 0.45)" fontSize="4" fontWeight="bold" fontFamily="monospace">
+                TSHWANE METRO
+              </text>
+              <text x="12" y="58" fill="rgba(148, 163, 184, 0.45)" fontSize="4" fontWeight="bold" fontFamily="monospace">
+                JOHANNESBURG
+              </text>
+              <text x="75" y="58" fill="rgba(148, 163, 184, 0.45)" fontSize="4" fontWeight="bold" fontFamily="monospace">
+                EKURHULENI
+              </text>
+
+              {/* Highway route lines */}
+              {/* N1 Route JHB to Pretoria */}
+              <path
+                d="M 28 95 Q 40 70 50 45 T 60 5"
+                fill="none"
+                stroke="rgba(6, 182, 212, 0.35)"
+                strokeWidth="1.2"
+              />
+              
+              {/* N3 Highway */}
+              <path
+                d="M 62 95 Q 65 75 50 45"
+                fill="none"
+                stroke="rgba(99, 102, 241, 0.35)"
+                strokeWidth="0.9"
+              />
+
+              {/* Grayston / Rivonia Loop */}
+              <path
+                d="M 42 55 Q 52 50 36 65"
+                fill="none"
+                stroke="rgba(244, 63, 94, 0.15)"
+                strokeWidth="0.6"
+              />
+
+              {/* Connecting R21 Pretoria to airport (east) */}
+              <path
+                d="M 60 15 Q 75 35 80 50"
+                fill="none"
+                stroke="rgba(6, 182, 212, 0.15)"
+                strokeWidth="0.75"
+              />
+            </svg>
+
+            {/* Absolute Plotted Intersections (Markers) */}
+            {filteredIntersections.map((item) => {
+              const isSelected = item.id === selectedId;
+              
+              // Plot status colors
+              let colorClasses = '';
+              let pulseClass = '';
+              switch (item.status) {
+                case 'Operational':
+                  colorClasses = 'bg-emerald-500 border-white ring-emerald-500/40 text-emerald-400';
+                  pulseClass = 'bg-emerald-500';
+                  break;
+                case 'LoadShedding':
+                  colorClasses = 'bg-purple-500 border-white ring-purple-500/40 text-purple-400';
+                  pulseClass = 'bg-purple-500 animate-ping';
+                  break;
+                case 'Vandalized':
+                  colorClasses = 'bg-rose-500 border-white ring-rose-500/40 text-rose-450';
+                  pulseClass = 'bg-rose-500 animate-pulse glow-rose';
+                  break;
+                case 'Faulty':
+                  colorClasses = 'bg-amber-500 border-white ring-amber-500/40 text-amber-500';
+                  pulseClass = 'bg-amber-500';
+                  break;
+                case 'UnderRepair':
+                  colorClasses = 'bg-cyan-500 border-white ring-cyan-500/40 text-cyan-400';
+                  pulseClass = 'bg-cyan-500';
+                  break;
+              }
+
+              return (
+                <button
+                  key={item.id}
+                  id={`marker-${item.id}`}
+                  onClick={() => onSelect(isSelected ? null : item.id)}
+                  style={{ left: `${item.mapX}%`, top: `${item.mapY}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-250 z-20 outline-none group cursor-pointer"
+                >
+                  {/* Outer Pulsing Aura */}
+                  {item.status !== 'Operational' && (
+                    <span className={`absolute inline-flex h-6 w-6 rounded-full opacity-40 -top-1.5 -left-1.5 ${pulseClass}`}></span>
+                  )}
+
+                  {/* Pin Dot */}
+                  <div className={`w-3.5 h-3.5 rounded-full border border-slate-950 flex shadow-lg items-center justify-center transition-all ${
+                    isSelected 
+                      ? 'scale-150 ring-4 ring-indigo-505 bg-indigo-400 text-slate-950 z-30 shadow-[0_0_12px_#6366f1]' 
+                      : 'hover:scale-125 hover:ring-2 hover:ring-white ' + colorClasses.split(' ')[0]
+                  }`}>
+                  </div>
+
+                  {/* Tooltip on hover */}
+                  <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-5 bg-slate-900 border border-slate-800 text-slate-100 text-[10px] py-1 px-2.5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-xl z-50 font-mono">
+                    {item.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-[10px] text-slate-500 mt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between font-mono bg-slate-950/80 p-3 rounded-xl border border-slate-800/80 gap-2 z-10">
+            <span>Click any node in Johannesburg, Tshwane or Ekurhuleni on the GIS map to interact</span>
+            <div className="flex flex-wrap gap-3">
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Okay</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-500"></span> Grid Off</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Stolen/Vandalised</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-500"></span> Crew Active</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Selected Intersection Details Sheet */}
+        {selectedIntersection && (
+          <div id="selected-detail-card" className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-md shadow-2xl animate-fade-in relative z-25">
+            <button
+              onClick={() => onSelect(null)}
+              className="absolute top-5 right-5 text-slate-400 hover:text-white font-mono text-xs px-2.5 py-1.5 rounded-xl hover:bg-slate-800 cursor-pointer transition-all border border-transparent hover:border-slate-800"
+            >
+              ✕ Close
+            </button>
+
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+              <div>
+                <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest font-mono bg-indigo-950/50 px-3 py-1.5 rounded-xl border border-indigo-805/30">
+                  {selectedIntersection.city} METROPOLITAN AREA
+                </span>
+                <h3 className="text-lg font-black text-slate-100 mt-3 font-mono">
+                  {selectedIntersection.name}
+                </h3>
+                <p className="text-xs text-slate-400 font-mono mt-1">
+                  System ID: <span className="text-indigo-300 font-semibold">{selectedIntersection.id.toUpperCase()}</span> | GIS PriScore: {selectedIntersection.gisPriorityScore}/100
+                </p>
+              </div>
+              <div className="shrink-0">{renderStatusBadge(selectedIntersection.status)}</div>
+            </div>
+
+            {/* Strategic Variables Panel */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-900 mb-5 font-mono">
+              <div className="space-y-1">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-black block">Daily Load</span>
+                <p className="text-xs font-bold text-slate-200">{selectedIntersection.dailyVolume.toLocaleString()} cars</p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-black block">Cabinet CPU</span>
+                <p className="text-xs font-bold text-slate-350">
+                  {selectedIntersection.controlType === 'AISmartSignal' ? 'AI Sync Active' :
+                   selectedIntersection.controlType === 'FullyActuated' ? 'Fully Actuated' :
+                   selectedIntersection.controlType === 'SemiActuated' ? 'Semi-Actuated' : 'Fixed Timing'}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-black block">Backup Cell</span>
+                <p className="text-xs font-bold text-slate-200 font-sans text-slate-300">
+                  {selectedIntersection.hasBackupPower === 'Solar' ? '☀️ Hybrid Solar' :
+                   selectedIntersection.hasBackupPower === 'UPS-Battery' ? '🔋 UPS Battery' : '❌ Standard Grid'}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-black block">Commuter Stand</span>
+                <p className="text-xs font-bold text-amber-400">{selectedIntersection.delaySecondsPerVehicle}s wait</p>
+              </div>
+            </div>
+
+            {/* Active Faults alert */}
+            {selectedIntersection.activeIssues.length > 0 && (
+              <div className="bg-rose-950/20 border border-rose-900/40 rounded-xl p-4 mb-5 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-rose-450 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-black text-rose-300 uppercase tracking-wider font-mono">
+                    ACTIVE HARDWARE FAILURE VECTORS ({selectedIntersection.activeIssues.length})
+                  </h4>
+                  <ul className="list-disc list-inside text-xs text-rose-200/90 mt-1.5 space-y-1 font-mono">
+                    {selectedIntersection.activeIssues.map((issue, idx) => (
+                      <li key={idx}>{issue}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Adoption block */}
+            {selectedIntersection.adoptedBy && (
+              <div className="bg-gradient-to-r from-amber-950/15 to-yellow-950/5 border border-yellow-800/20 rounded-xl p-4 mb-5 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Building className="w-5 h-5 text-yellow-500" />
+                  <div>
+                    <h5 className="text-xs font-black text-yellow-500 uppercase tracking-wider font-mono">
+                      ADOPT-A-TRAFFIC-LIGHT PROGRAM
+                    </h5>
+                    <p className="text-xs text-slate-300">
+                      Partnered with: <strong className="text-white font-mono">{selectedIntersection.adoptedBy}</strong> 
+                      {selectedIntersection.adoptionTier && ` (${selectedIntersection.adoptionTier} Partner)`}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-[10px] font-black text-yellow-500 font-mono tracking-widest bg-yellow-900/10 border border-yellow-800/20 px-2 py-1 rounded-lg">
+                  VERIFIED
+                </div>
+              </div>
+            )}
+
+            {/* Interactive Hardware Protective Shield Buttons */}
+            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono mb-3">
+              Deploy Preventive Tactical Safeguards
+            </h5>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {/* Solar Battery upgrade */}
+              <button
+                id={`btn-deploy-backup-${selectedIntersection.id}`}
+                disabled={selectedIntersection.hasBackupPower === 'Solar'}
+                onClick={() => onTriggerAction(selectedIntersection.id, 'deployBackup')}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                  selectedIntersection.hasBackupPower === 'Solar'
+                    ? 'bg-slate-950 text-slate-600 border-slate-900 pointer-events-none'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <Zap className="w-4 h-4 text-amber-500 mb-1.5" />
+                <span className="text-[11px] font-bold">Deploy Solar Relay</span>
+                <span className="text-[9px] text-slate-500">Solve Load Shedding</span>
+              </button>
+
+              {/* Concrete Chamber protection */}
+              <button
+                id={`btn-reinforce-${selectedIntersection.id}`}
+                disabled={selectedIntersection.hasSafetyChamber}
+                onClick={() => onTriggerAction(selectedIntersection.id, 'reinforce')}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                  selectedIntersection.hasSafetyChamber
+                    ? 'bg-slate-950 text-slate-600 border-slate-905 pointer-events-none'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <Shield className="w-4 h-4 text-emerald-450 mb-1.5" />
+                <span className="text-[11px] font-bold">Secure Vault</span>
+                <span className="text-[9px] text-slate-500">Stop Cable Looting</span>
+              </button>
+
+              {/* CCTV & Vibration alarm */}
+              <button
+                id={`btn-install-cctv-${selectedIntersection.id}`}
+                disabled={selectedIntersection.hasCCTV && selectedIntersection.hasAlarms}
+                onClick={() => onTriggerAction(selectedIntersection.id, 'installCCTV')}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                  selectedIntersection.hasCCTV && selectedIntersection.hasAlarms
+                    ? 'bg-slate-950 text-slate-600 border-slate-905 pointer-events-none'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <Building className="w-4 h-4 text-indigo-400 mb-1.5" />
+                <span className="text-[11px] font-bold">CCTV & Alarm</span>
+                <span className="text-[9px] text-slate-500">Remote Monitors</span>
+              </button>
+
+              {/* AI Optimization conversion */}
+              <button
+                id={`btn-optimize-ai-${selectedIntersection.id}`}
+                disabled={selectedIntersection.controlType === 'AISmartSignal'}
+                onClick={() => onTriggerAction(selectedIntersection.id, 'optimizeAI')}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                  selectedIntersection.controlType === 'AISmartSignal'
+                    ? 'bg-slate-950 text-slate-600 border-slate-905 pointer-events-none'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 text-indigo-450 mb-1.5" />
+                <span className="text-[11px] font-bold">AI OptiSync</span>
+                <span className="text-[9px] text-slate-500">Smooth Commuters</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

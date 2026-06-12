@@ -1,0 +1,6 @@
+{
+  "name": "Gauteng Traffic Light Solution Hub",
+  "description": "An interactive strategic and actionable platform addressing non-functional traffic signals across Gauteng's major metropolitan municipalities (Johannesburg, Tshwane, Ekurhuleni).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
